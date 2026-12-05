@@ -1,0 +1,948 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="A big, full-screen world clock: any time zone, correct daylight-saving time, and a strip of pinned places for people who work across time zones or travel.">
+<meta name="theme-color" content="#000000">
+<title>BIG Clock TimeZones</title>
+<style>
+  :root {
+    --clock: #ff0000;
+    --head: #00ff00;
+    --value: #ffff00;
+    --tile: #161616;
+    --tile-sel: #37371a;
+    --work: #82eb82;
+    --edge: #ffbe5a;
+    --night: #8a8fa8;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #000; color: var(--value); }
+  body {
+    font: 16px/1.35 "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
+    overflow: hidden;
+    -webkit-text-size-adjust: 100%;
+  }
+  #app {
+    display: flex; flex-direction: column;
+    height: 100vh; height: 100dvh;
+    overflow-y: auto;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+
+  /* ---- The big clock ---- */
+  #clock {
+    flex: 1 1 0; min-height: 22vh;     /* only the space left by the panels */
+    display: flex; align-items: center; justify-content: center;
+    color: var(--clock);
+    font-family: "Microsoft Sans Serif", Arial, Helvetica, sans-serif;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap; line-height: 1.1;
+    cursor: pointer; user-select: none; -webkit-user-select: none;
+    overflow: hidden;
+    -webkit-tap-highlight-color: transparent;
+  }
+  #clock.stack { flex-direction: column; }
+  #cDate:not(:empty) { margin-right: .6em; }
+  #clock.stack #cDate { margin-right: 0; }
+
+  /* ---- Pinned places ---- */
+  #cities { display: flex; flex-wrap: wrap; gap: 8px; padding: 4px 10px 6px; }
+  .tile {
+    flex: 0 1 270px; min-width: 0;
+    background: var(--tile); border: 1px solid transparent; border-radius: 4px;
+    padding: 5px 10px 6px; cursor: pointer; user-select: none; -webkit-user-select: none;
+  }
+  .tile:focus-visible { outline: 2px solid #888; }
+  .tile.sel { background: var(--tile-sel); }
+  .tile .place, .tile .rel { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tile .place { color: #dcdcdc; font-size: 14px; }
+  .tile .time { font-size: 25px; font-weight: 600; line-height: 1.2; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .tile .rel { font-size: 13px; }
+  .empty { color: #888; padding: 6px 4px; }
+
+  /* ---- Details ---- */
+  #details {
+    display: grid; grid-template-columns: minmax(250px, 25%) 1fr; gap: 4px 18px;
+    padding: 6px 10px 8px;
+  }
+  .pick { display: flex; flex-direction: column; gap: 6px; }
+  input, select, button { font: inherit; }
+  #search, #zone {
+    width: 100%; background: #202020; border: 1px solid #555; border-radius: 3px;
+    padding: 4px 6px; color: #fff;
+  }
+  #zone { color: var(--value); }
+  #search.nomatch { background: #5a1414; }
+  .facts { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px 14px; margin: 0; }
+  .facts div { min-width: 0; }
+  .facts dt { color: var(--head); }
+  .facts dd { margin: 6px 0 0; overflow-wrap: anywhere; }
+  #status { grid-column: 1 / -1; color: #fff; margin: 6px 0 0; }
+  #hint { grid-column: 1 / -1; color: #888; margin: 2px 0 0; font-size: 14px; }
+
+  [hidden] { display: none !important; }
+
+  /* ---- Help button, help overlay, toast ---- */
+  #helpBtn {
+    position: fixed; top: calc(8px + env(safe-area-inset-top)); right: calc(8px + env(safe-area-inset-right));
+    width: 34px; height: 34px; border-radius: 50%;
+    border: 1px solid #555; background: #111; color: #ccc; font-size: 18px; font-weight: 700;
+    opacity: .45; cursor: pointer; z-index: 5;
+  }
+  #helpBtn:hover, #helpBtn:focus-visible { opacity: 1; }
+  #help {
+    position: fixed; inset: 0; z-index: 10; background: rgba(0,0,0,.82);
+    display: flex; align-items: flex-start; justify-content: center; overflow-y: auto; padding: 4vh 12px;
+  }
+  #help .panel {
+    background: #111; border: 1px solid #444; border-radius: 8px; color: #ddd;
+    max-width: 760px; width: 100%; padding: 16px 20px 18px; box-shadow: 0 10px 40px #000;
+  }
+  #help h2 { margin: 0 0 4px; color: #fff; font-size: 20px; }
+  #help h3 { margin: 16px 0 6px; color: var(--head); font-size: 15px; font-weight: 600; }
+  #help table { border-collapse: collapse; width: 100%; font-size: 15px; }
+  #help td { padding: 3px 8px 3px 0; vertical-align: top; }
+  #help td:first-child { white-space: nowrap; color: var(--value); width: 1%; padding-right: 18px; }
+  #help kbd {
+    font: 13px/1 ui-monospace, Consolas, monospace; background: #222; border: 1px solid #555;
+    border-bottom-width: 2px; border-radius: 3px; padding: 2px 5px; color: #fff;
+  }
+  #help p { margin: 6px 0; font-size: 14px; color: #bbb; }
+  .actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .actions button, #closeHelp {
+    background: #222; color: #fff; border: 1px solid #555; border-radius: 4px; padding: 6px 10px; cursor: pointer;
+  }
+  .actions button:hover, #closeHelp:hover { background: #333; }
+  .help-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+  .sw { display: inline-block; width: .9em; height: .9em; border-radius: 2px; vertical-align: -1px; margin-right: 4px; }
+  #toast {
+    position: fixed; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom)); transform: translateX(-50%);
+    background: #222; color: #fff; border: 1px solid #555; border-radius: 6px; padding: 8px 14px;
+    font-size: 15px; z-index: 20; max-width: 92vw; text-align: center;
+    opacity: 0; transition: opacity .25s; pointer-events: none;
+  }
+  #toast.show { opacity: 1; }
+
+  /* ---- Narrower screens ---- */
+  @media (max-width: 1100px) {
+    #details { grid-template-columns: 1fr; }
+    .facts { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+  }
+  @media (max-width: 560px) {
+    body { font-size: 15px; }
+    .tile { flex: 1 1 150px; }
+    .tile .time { font-size: 22px; }
+    #hint { display: none; }
+    #help td:first-child { white-space: normal; width: 42%; padding-right: 10px; }
+  }
+</style>
+</head>
+<body>
+<main id="app">
+  <div id="clock" title="Click: show / hide time-zone details · Hover: change colour" role="timer" aria-live="off">
+    <span id="cDate"></span><span id="cTime"></span>
+  </div>
+
+  <section id="cities" aria-label="Pinned places"></section>
+
+  <section id="details" aria-label="Time-zone details" hidden>
+    <div class="pick">
+      <input id="search" type="search" autocomplete="off" spellcheck="false"
+             placeholder="Search zones: city, country, name or ID (F3)"
+             title="Type to filter the list. Enter picks the first match, Esc clears.">
+      <select id="zone" aria-label="Time zone"></select>
+    </div>
+    <dl class="facts">
+      <div><dt>Standard Name</dt><dd id="fStd"></dd></div>
+      <div><dt>Daylight Name</dt><dd id="fDst"></dd></div>
+      <div><dt>Zone ID</dt><dd id="fId"></dd></div>
+      <div><dt>UTC Offset (now)</dt><dd id="fOff"></dd></div>
+      <div><dt>Begin DST</dt><dd id="fBegin"></dd></div>
+      <div><dt>End DST</dt><dd id="fEnd"></dd></div>
+      <div><dt>Time Change</dt><dd id="fChange"></dd></div>
+    </dl>
+    <p id="status"></p>
+    <p id="hint">Click clock or Space: show/hide details • W: places strip • P: pin this zone • Hover clock or C: colour • PgUp/PgDn: next zone • ?: all keys</p>
+  </section>
+</main>
+
+<button id="helpBtn" type="button" title="Help and controls (?)" aria-label="Help and controls">?</button>
+
+<div id="help" role="dialog" aria-modal="true" aria-labelledby="helpTitle" hidden>
+  <div class="panel">
+    <div class="help-top">
+      <h2 id="helpTitle">BIG Clock TimeZones: controls</h2>
+      <button id="closeHelp" type="button">Close (Esc)</button>
+    </div>
+    <div class="actions" aria-label="Quick actions">
+      <button type="button" data-act="details">Details</button>
+      <button type="button" data-act="cities">Places strip</button>
+      <button type="button" data-act="pin">Pin / unpin zone</button>
+      <button type="button" data-act="color">Colour</button>
+      <button type="button" data-act="h24">12 / 24 h</button>
+      <button type="button" data-act="date">Date</button>
+      <button type="button" data-act="local">My zone</button>
+      <button type="button" data-act="utc">UTC</button>
+      <button type="button" data-act="search">Search</button>
+      <button type="button" data-act="full">Full screen</button>
+      <button type="button" data-act="copy">Copy time</button>
+    </div>
+    <h3>Mouse / touch</h3>
+    <table>
+      <tr><td>Click (tap) the big clock</td><td>Show / hide the time-zone details</td></tr>
+      <tr><td>Hover over the clock</td><td>Change colour: Red, Green, Blue, Yellow</td></tr>
+      <tr><td>Click a place tile</td><td>Show that place on the big clock</td></tr>
+      <tr><td>Right-click (long-press) a tile</td><td>Unpin it</td></tr>
+      <tr><td>Time-zone list</td><td>Pick any time zone</td></tr>
+      <tr><td>Search box</td><td>Filter zones by city, country, name or ID</td></tr>
+    </table>
+    <h3>Keyboard</h3>
+    <table>
+      <tr><td><kbd>Space</kbd> or <kbd>Enter</kbd></td><td>Show / hide the time-zone details</td></tr>
+      <tr><td><kbd>W</kbd></td><td>Show / hide the pinned places strip</td></tr>
+      <tr><td><kbd>P</kbd></td><td>Pin / unpin the zone on the big clock</td></tr>
+      <tr><td><kbd>PgDn</kbd> <kbd>PgUp</kbd> or arrows</td><td>Next / previous time zone</td></tr>
+      <tr><td><kbd>Home</kbd> or <kbd>L</kbd></td><td>Back to your own time zone</td></tr>
+      <tr><td><kbd>U</kbd></td><td>UTC</td></tr>
+      <tr><td><kbd>F3</kbd> or <kbd>Ctrl</kbd>+<kbd>F</kbd></td><td>Search zones (Enter = pick, Esc = clear)</td></tr>
+      <tr><td><kbd>C</kbd></td><td>Change colour</td></tr>
+      <tr><td><kbd>H</kbd></td><td>12 / 24-hour clock</td></tr>
+      <tr><td><kbd>D</kbd></td><td>Show / hide the date</td></tr>
+      <tr><td><kbd>T</kbd></td><td>Keep on top (Windows app only; a web page can't do this)</td></tr>
+      <tr><td><kbd>F11</kbd> or <kbd>Alt</kbd>+<kbd>Enter</kbd></td><td>Full screen (Esc to leave)</td></tr>
+      <tr><td><kbd>Ctrl</kbd>+<kbd>C</kbd></td><td>Copy the time and zone</td></tr>
+      <tr><td><kbd>F1</kbd> or <kbd>?</kbd></td><td>This help</td></tr>
+    </table>
+    <h3>Place tiles</h3>
+    <p><span class="sw" style="background:var(--work)"></span>8 am to 6 pm &nbsp;
+       <span class="sw" style="background:var(--edge)"></span>early morning / evening &nbsp;
+       <span class="sw" style="background:var(--night)"></span>night</p>
+    <p>+/− is the difference from the big clock; "tomorrow" / "yesterday" when the date there is different.</p>
+    <h3>About the times</h3>
+    <p>Times, offsets and daylight-saving dates come from your browser's own time-zone database
+       (the IANA database, via the Intl API), so half-hour and 45-minute zones and every zone's
+       DST rules are handled. Begin / End DST show the local wall-clock time when the clocks change.
+       Your settings and pinned places are saved in this browser only.</p>
+  </div>
+</div>
+
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+"use strict";
+(() => {
+
+// ======================================================================================
+//  Time-zone table: Windows time zones (as in the Windows app) mapped to IANA zone IDs.
+//  [Windows ID, place, IANA ID]
+// ======================================================================================
+const WINDOWS_ZONES = [
+  ["Dateline Standard Time","International Date Line West","Etc/GMT+12"],
+  ["UTC-11","Coordinated Universal Time-11","Etc/GMT+11"],
+  ["Aleutian Standard Time","Aleutian Islands","America/Adak"],
+  ["Hawaiian Standard Time","Hawaii","Pacific/Honolulu"],
+  ["Marquesas Standard Time","Marquesas Islands","Pacific/Marquesas"],
+  ["Alaskan Standard Time","Alaska","America/Anchorage"],
+  ["UTC-09","Coordinated Universal Time-09","Etc/GMT+9"],
+  ["Pacific Standard Time (Mexico)","Baja California","America/Tijuana"],
+  ["UTC-08","Coordinated Universal Time-08","Etc/GMT+8"],
+  ["Pacific Standard Time","Pacific Time (US & Canada)","America/Los_Angeles"],
+  ["US Mountain Standard Time","Arizona","America/Phoenix"],
+  ["Mountain Standard Time (Mexico)","La Paz, Mazatlan","America/Chihuahua"],
+  ["Mountain Standard Time","Mountain Time (US & Canada)","America/Denver"],
+  ["Yukon Standard Time","Yukon","America/Whitehorse"],
+  ["Central America Standard Time","Central America","America/Guatemala"],
+  ["Central Standard Time","Central Time (US & Canada)","America/Chicago"],
+  ["Easter Island Standard Time","Easter Island","Pacific/Easter"],
+  ["Central Standard Time (Mexico)","Guadalajara, Mexico City, Monterrey","America/Mexico_City"],
+  ["Canada Central Standard Time","Saskatchewan","America/Regina"],
+  ["SA Pacific Standard Time","Bogota, Lima, Quito, Rio Branco","America/Bogota"],
+  ["Eastern Standard Time (Mexico)","Chetumal","America/Cancun"],
+  ["Eastern Standard Time","Eastern Time (US & Canada)","America/New_York"],
+  ["Haiti Standard Time","Haiti","America/Port-au-Prince"],
+  ["Cuba Standard Time","Havana","America/Havana"],
+  ["US Eastern Standard Time","Indiana (East)","America/Indianapolis"],
+  ["Turks And Caicos Standard Time","Turks and Caicos","America/Grand_Turk"],
+  ["Atlantic Standard Time","Atlantic Time (Canada)","America/Halifax"],
+  ["Venezuela Standard Time","Caracas","America/Caracas"],
+  ["Central Brazilian Standard Time","Cuiaba","America/Cuiaba"],
+  ["SA Western Standard Time","Georgetown, La Paz, Manaus, San Juan","America/La_Paz"],
+  ["Pacific SA Standard Time","Santiago","America/Santiago"],
+  ["Newfoundland Standard Time","Newfoundland","America/St_Johns"],
+  ["Tocantins Standard Time","Araguaina","America/Araguaina"],
+  ["Paraguay Standard Time","Asuncion","America/Asuncion"],
+  ["E. South America Standard Time","Brasilia","America/Sao_Paulo"],
+  ["SA Eastern Standard Time","Cayenne, Fortaleza","America/Cayenne"],
+  ["Argentina Standard Time","City of Buenos Aires","America/Buenos_Aires"],
+  ["Montevideo Standard Time","Montevideo","America/Montevideo"],
+  ["Magallanes Standard Time","Punta Arenas","America/Punta_Arenas"],
+  ["Saint Pierre Standard Time","Saint Pierre and Miquelon","America/Miquelon"],
+  ["Bahia Standard Time","Salvador","America/Bahia"],
+  ["UTC-02","Coordinated Universal Time-02","Etc/GMT+2"],
+  ["Greenland Standard Time","Greenland","America/Godthab"],
+  ["Azores Standard Time","Azores","Atlantic/Azores"],
+  ["Cape Verde Standard Time","Cabo Verde Is.","Atlantic/Cape_Verde"],
+  ["UTC","Coordinated Universal Time","Etc/UTC"],
+  ["Morocco Standard Time","Casablanca","Africa/Casablanca"],
+  ["GMT Standard Time","Dublin, Edinburgh, Lisbon, London","Europe/London"],
+  ["Greenwich Standard Time","Monrovia, Reykjavik","Atlantic/Reykjavik"],
+  ["Sao Tome Standard Time","Sao Tome","Africa/Sao_Tome"],
+  ["W. Europe Standard Time","Amsterdam, Berlin, Bern, Rome, Stockholm, Vienna","Europe/Berlin"],
+  ["Central Europe Standard Time","Belgrade, Bratislava, Budapest, Ljubljana, Prague","Europe/Budapest"],
+  ["Romance Standard Time","Brussels, Copenhagen, Madrid, Paris","Europe/Paris"],
+  ["Central European Standard Time","Sarajevo, Skopje, Warsaw, Zagreb","Europe/Warsaw"],
+  ["W. Central Africa Standard Time","West Central Africa","Africa/Lagos"],
+  ["GTB Standard Time","Athens, Bucharest","Europe/Bucharest"],
+  ["Middle East Standard Time","Beirut","Asia/Beirut"],
+  ["Egypt Standard Time","Cairo","Africa/Cairo"],
+  ["E. Europe Standard Time","Chisinau","Europe/Chisinau"],
+  ["West Bank Standard Time","Gaza, Hebron","Asia/Hebron"],
+  ["South Africa Standard Time","Harare, Pretoria","Africa/Johannesburg"],
+  ["FLE Standard Time","Helsinki, Kyiv, Riga, Sofia, Tallinn, Vilnius","Europe/Kiev"],
+  ["Israel Standard Time","Jerusalem","Asia/Jerusalem"],
+  ["South Sudan Standard Time","Juba","Africa/Juba"],
+  ["Kaliningrad Standard Time","Kaliningrad","Europe/Kaliningrad"],
+  ["Sudan Standard Time","Khartoum","Africa/Khartoum"],
+  ["Libya Standard Time","Tripoli","Africa/Tripoli"],
+  ["Namibia Standard Time","Windhoek","Africa/Windhoek"],
+  ["Jordan Standard Time","Amman","Asia/Amman"],
+  ["Arabic Standard Time","Baghdad","Asia/Baghdad"],
+  ["Syria Standard Time","Damascus","Asia/Damascus"],
+  ["Turkey Standard Time","Istanbul","Europe/Istanbul"],
+  ["Arab Standard Time","Kuwait, Riyadh","Asia/Riyadh"],
+  ["Belarus Standard Time","Minsk","Europe/Minsk"],
+  ["Russian Standard Time","Moscow, St. Petersburg","Europe/Moscow"],
+  ["E. Africa Standard Time","Nairobi","Africa/Nairobi"],
+  ["Volgograd Standard Time","Volgograd","Europe/Volgograd"],
+  ["Iran Standard Time","Tehran","Asia/Tehran"],
+  ["Arabian Standard Time","Abu Dhabi, Muscat","Asia/Dubai"],
+  ["Astrakhan Standard Time","Astrakhan, Ulyanovsk","Europe/Astrakhan"],
+  ["Azerbaijan Standard Time","Baku","Asia/Baku"],
+  ["Russia Time Zone 3","Izhevsk, Samara","Europe/Samara"],
+  ["Mauritius Standard Time","Port Louis","Indian/Mauritius"],
+  ["Saratov Standard Time","Saratov","Europe/Saratov"],
+  ["Georgian Standard Time","Tbilisi","Asia/Tbilisi"],
+  ["Caucasus Standard Time","Yerevan","Asia/Yerevan"],
+  ["Afghanistan Standard Time","Kabul","Asia/Kabul"],
+  ["West Asia Standard Time","Ashgabat, Tashkent","Asia/Tashkent"],
+  ["Qyzylorda Standard Time","Astana","Asia/Qyzylorda"],
+  ["Ekaterinburg Standard Time","Ekaterinburg","Asia/Yekaterinburg"],
+  ["Pakistan Standard Time","Islamabad, Karachi","Asia/Karachi"],
+  ["India Standard Time","Chennai, Kolkata, Mumbai, New Delhi","Asia/Calcutta"],
+  ["Sri Lanka Standard Time","Sri Jayawardenepura","Asia/Colombo"],
+  ["Nepal Standard Time","Kathmandu","Asia/Katmandu"],
+  ["Central Asia Standard Time","Bishkek","Asia/Almaty"],
+  ["Bangladesh Standard Time","Dhaka","Asia/Dhaka"],
+  ["Omsk Standard Time","Omsk","Asia/Omsk"],
+  ["Myanmar Standard Time","Yangon (Rangoon)","Asia/Rangoon"],
+  ["SE Asia Standard Time","Bangkok, Hanoi, Jakarta","Asia/Bangkok"],
+  ["Altai Standard Time","Barnaul, Gorno-Altaysk","Asia/Barnaul"],
+  ["W. Mongolia Standard Time","Hovd","Asia/Hovd"],
+  ["North Asia Standard Time","Krasnoyarsk","Asia/Krasnoyarsk"],
+  ["N. Central Asia Standard Time","Novosibirsk","Asia/Novosibirsk"],
+  ["Tomsk Standard Time","Tomsk","Asia/Tomsk"],
+  ["China Standard Time","Beijing, Chongqing, Hong Kong, Urumqi","Asia/Shanghai"],
+  ["North Asia East Standard Time","Irkutsk","Asia/Irkutsk"],
+  ["Singapore Standard Time","Kuala Lumpur, Singapore","Asia/Singapore"],
+  ["W. Australia Standard Time","Perth","Australia/Perth"],
+  ["Taipei Standard Time","Taipei","Asia/Taipei"],
+  ["Ulaanbaatar Standard Time","Ulaanbaatar","Asia/Ulaanbaatar"],
+  ["Aus Central W. Standard Time","Eucla","Australia/Eucla"],
+  ["Transbaikal Standard Time","Chita","Asia/Chita"],
+  ["Tokyo Standard Time","Osaka, Sapporo, Tokyo","Asia/Tokyo"],
+  ["North Korea Standard Time","Pyongyang","Asia/Pyongyang"],
+  ["Korea Standard Time","Seoul","Asia/Seoul"],
+  ["Yakutsk Standard Time","Yakutsk","Asia/Yakutsk"],
+  ["Cen. Australia Standard Time","Adelaide","Australia/Adelaide"],
+  ["AUS Central Standard Time","Darwin","Australia/Darwin"],
+  ["E. Australia Standard Time","Brisbane","Australia/Brisbane"],
+  ["AUS Eastern Standard Time","Canberra, Melbourne, Sydney","Australia/Sydney"],
+  ["West Pacific Standard Time","Guam, Port Moresby","Pacific/Port_Moresby"],
+  ["Tasmania Standard Time","Hobart","Australia/Hobart"],
+  ["Vladivostok Standard Time","Vladivostok","Asia/Vladivostok"],
+  ["Lord Howe Standard Time","Lord Howe Island","Australia/Lord_Howe"],
+  ["Bougainville Standard Time","Bougainville Island","Pacific/Bougainville"],
+  ["Russia Time Zone 10","Chokurdakh","Asia/Srednekolymsk"],
+  ["Magadan Standard Time","Magadan","Asia/Magadan"],
+  ["Norfolk Standard Time","Norfolk Island","Pacific/Norfolk"],
+  ["Sakhalin Standard Time","Sakhalin","Asia/Sakhalin"],
+  ["Central Pacific Standard Time","Solomon Is., New Caledonia","Pacific/Guadalcanal"],
+  ["Russia Time Zone 11","Anadyr, Petropavlovsk-Kamchatsky","Asia/Kamchatka"],
+  ["New Zealand Standard Time","Auckland, Wellington","Pacific/Auckland"],
+  ["UTC+12","Coordinated Universal Time+12","Etc/GMT-12"],
+  ["Fiji Standard Time","Fiji","Pacific/Fiji"],
+  ["Chatham Islands Standard Time","Chatham Islands","Pacific/Chatham"],
+  ["UTC+13","Coordinated Universal Time+13","Etc/GMT-13"],
+  ["Tonga Standard Time","Nuku'alofa","Pacific/Tongatapu"],
+  ["Samoa Standard Time","Samoa","Pacific/Apia"],
+  ["Line Islands Standard Time","Kiritimati Island","Pacific/Kiritimati"],
+  ["British Columbia Standard Time","Pacific Time (British Columbia)","America/Vancouver"],
+  ["Alberta Standard Time","Mountain Time (Alberta)","America/Edmonton"],
+  ["Manitoba Standard Time","Manitoba","America/Winnipeg"],
+  ["Kamchatka Standard Time","Petropavlovsk-Kamchatsky","Asia/Kamchatka"]
+];
+
+// Older IANA names some browsers still report, shown with their current names.
+const IANA_ALIASES = {
+  "Asia/Calcutta": "Asia/Kolkata", "Asia/Katmandu": "Asia/Kathmandu", "Asia/Rangoon": "Asia/Yangon",
+  "Asia/Saigon": "Asia/Ho_Chi_Minh", "Europe/Kiev": "Europe/Kyiv", "America/Godthab": "America/Nuuk",
+  "America/Indianapolis": "America/Indiana/Indianapolis", "America/Buenos_Aires": "America/Argentina/Buenos_Aires",
+  "Pacific/Truk": "Pacific/Chuuk", "Pacific/Ponape": "Pacific/Pohnpei", "Atlantic/Faeroe": "Atlantic/Faroe",
+  "Pacific/Enderbury": "Pacific/Kanton", "Asia/Ulan_Bator": "Asia/Ulaanbaatar", "Etc/UTC": "UTC", "Etc/GMT": "UTC"
+};
+
+// ======================================================================================
+//  Time-zone maths. Everything works on UTC milliseconds; offsets come from Intl.
+// ======================================================================================
+const partsFormatters = new Map();
+function partsFormatter(tz) {
+  let f = partsFormatters.get(tz);
+  if (!f) {
+    f = new Intl.DateTimeFormat("en-US", {
+      timeZone: tz, hourCycle: "h23", year: "numeric", month: "numeric", day: "numeric",
+      hour: "numeric", minute: "numeric", second: "numeric"
+    });
+    partsFormatters.set(tz, f);
+  }
+  return f;
+}
+
+/** UTC offset of zone tz at instant ms, in whole minutes (e.g. +330 for India, +345 for Nepal). */
+function offsetMinutes(tz, ms) {
+  const s = Math.floor(ms / 1000) * 1000;
+  const p = {};
+  for (const x of partsFormatter(tz).formatToParts(new Date(s))) p[x.type] = x.value;
+  const asUtc = Date.UTC(+p.year, +p.month - 1, +p.day, (+p.hour) % 24, +p.minute, +p.second);
+  return Math.round((asUtc - s) / 60000);
+}
+
+/** Every clock change in [fromMs, toMs): scan in 6-hour steps, then bisect to the exact second. */
+function findTransitions(tz, fromMs, toMs) {
+  const STEP = 6 * 3600e3, out = [];
+  let t = Math.floor(fromMs / 1000) * 1000;
+  let prev = offsetMinutes(tz, t);
+  while (t < toMs) {
+    const n = Math.min(t + STEP, toMs);
+    const o = offsetMinutes(tz, n);
+    if (o !== prev) {
+      let lo = t, hi = n;
+      while (hi - lo > 1000) {
+        let mid = Math.floor((lo + hi) / 2000) * 1000;
+        if (mid <= lo) mid = lo + 1000;
+        if (offsetMinutes(tz, mid) === prev) lo = mid; else hi = mid;
+      }
+      out.push({ utc: hi, before: prev, after: offsetMinutes(tz, hi) });
+    }
+    prev = o; t = n;
+  }
+  return out;
+}
+
+/** Standard (lowest) and daylight (highest) offset seen in a year, from monthly samples. */
+const yearInfoCache = new Map();
+function yearInfo(tz, year) {
+  const key = tz + "|" + year;
+  let v = yearInfoCache.get(key);
+  if (!v) {
+    let min = Infinity, max = -Infinity, minAt = 0, maxAt = 0;
+    for (let m = 0; m < 12; m++) {
+      const ms = Date.UTC(year, m, 15, 12);
+      const o = offsetMinutes(tz, ms);
+      if (o < min) { min = o; minAt = ms; }
+      if (o > max) { max = o; maxAt = ms; }
+    }
+    v = { std: min, dst: max, stdAt: minAt, dstAt: maxAt };
+    yearInfoCache.set(key, v);
+  }
+  return v;
+}
+function isDst(tz, ms) {
+  const y = new Date(ms + offsetMinutes(tz, ms) * 60000).getUTCFullYear();
+  return offsetMinutes(tz, ms) > yearInfo(tz, y).std;
+}
+
+/** The changes whose local (wall-clock) date falls in the given year of the zone. */
+function transitionsInYear(tz, year) {
+  const all = findTransitions(tz, Date.UTC(year, 0, 1) - 2 * 864e5, Date.UTC(year + 1, 0, 1) + 2 * 864e5);
+  return all.filter(x => new Date(x.utc + x.before * 60000).getUTCFullYear() === year);
+}
+function nextTransition(tz, nowMs) {
+  return findTransitions(tz, nowMs, nowMs + 800 * 864e5).find(x => x.utc > nowMs) || null;
+}
+
+// ---- Formatting (dates are shifted by the zone's offset, then formatted as UTC) --------
+const shifted = (ms, offMin) => new Date(ms + offMin * 60000);
+const fmtCache = new Map();
+function fmt(key, opts) {
+  let f = fmtCache.get(key);
+  if (!f) { f = new Intl.DateTimeFormat(undefined, Object.assign({ timeZone: "UTC" }, opts)); fmtCache.set(key, f); }
+  return f;
+}
+const timeOpts = (h24, secs) => Object.assign(
+  { hour: h24 ? "2-digit" : "numeric", minute: "2-digit", hourCycle: h24 ? "h23" : "h12" },
+  secs ? { second: "2-digit" } : {});
+const fmtTime = (d, h24, secs) => fmt(`t${h24}${secs}`, timeOpts(h24, secs)).format(d);
+const fmtDate = d => fmt("d", { year: "numeric", month: "numeric", day: "numeric" }).format(d);
+const fmtDay = d => fmt("day", { weekday: "short", day: "numeric", month: "short", year: "numeric" }).format(d);
+const fmtWeekday = d => fmt("wd", { weekday: "short" }).format(d);
+
+function fmtOffset(min) {
+  const sign = min < 0 ? "-" : "+", a = Math.abs(min);
+  return `${sign}${String(Math.floor(a / 60)).padStart(2, "0")}:${String(a % 60).padStart(2, "0")}`;
+}
+function fmtDuration(min) {
+  const a = Math.abs(min), h = Math.floor(a / 60), m = a % 60;
+  if (!h && !m) return "0 min";
+  if (!m) return h === 1 ? "1 hour" : `${h} hours`;
+  if (!h) return `${m} min`;
+  return `${h} h ${m} min`;
+}
+function fmtShortSpan(min) {
+  const a = Math.abs(min), h = Math.floor(a / 60), m = a % 60;
+  if (!m) return `${h} h`;
+  if (!h) return `${m} min`;
+  return `${h} h ${m} min`;
+}
+function fmtCountdown(ms) {
+  const s = Math.max(0, Math.floor(ms / 1000));
+  const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60);
+  if (d >= 2) return `in ${d} days ${h} h`;
+  if (s >= 3600) return `in ${Math.floor(s / 3600)} h ${m} min`;
+  if (s >= 60) return `in ${m} min ${s % 60} s`;
+  return `in ${s} s`;
+}
+function fmtChange(x, h24) {
+  return `${fmtTime(shifted(x.utc, x.before), h24, false)} → ${fmtTime(shifted(x.utc, x.after), h24, false)}`;
+}
+
+const nameFormatters = new Map();
+/** The zone's long name at an instant, e.g. "Pacific Daylight Time", in the visitor's language. */
+function zoneName(tz, ms) {
+  let f = nameFormatters.get(tz);
+  if (!f) { f = new Intl.DateTimeFormat(undefined, { timeZone: tz, timeZoneName: "long" }); nameFormatters.set(tz, f); }
+  const p = f.formatToParts(new Date(ms)).find(x => x.type === "timeZoneName");
+  return p ? p.value : tz;
+}
+
+// ======================================================================================
+//  Zone list
+// ======================================================================================
+const canonCache = new Map();
+/** The browser's own ID for a zone (so "Asia/Kolkata" and "Asia/Calcutta" compare equal); null if unknown. */
+function canon(id) {
+  if (canonCache.has(id)) return canonCache.get(id);
+  let c = null;
+  try { c = new Intl.DateTimeFormat("en-US", { timeZone: id }).resolvedOptions().timeZone; } catch (e) { c = null; }
+  canonCache.set(id, c);
+  return c;
+}
+const displayId = id => IANA_ALIASES[id] || id;
+function placeFromIana(id) {
+  const parts = displayId(id).split("/");
+  return parts[parts.length - 1].replace(/_/g, " ") + (parts.length > 1 ? ` (${parts[0].replace(/_/g, " ")})` : "");
+}
+
+const LOCAL_ID = canon(Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC") || "UTC";
+const UTC_ID = canon("UTC") || "UTC";
+
+const zones = [];           // { id, place, win, extra, search }
+const zoneById = new Map();
+function addZone(id, place, win, extra) {
+  const c = canon(id);
+  if (!c || zoneById.has(c)) return;
+  const z = { id: c, place, win, extra, search: "" };
+  zones.push(z); zoneById.set(c, z);
+}
+for (const [win, place, iana] of WINDOWS_ZONES) addZone(iana, place, win, false);
+if (!zoneById.has(LOCAL_ID)) addZone(LOCAL_ID, placeFromIana(LOCAL_ID) + " (your zone)", "", false);
+if (typeof Intl.supportedValuesOf === "function") {
+  for (const id of Intl.supportedValuesOf("timeZone")) addZone(id, placeFromIana(id), "", true);
+}
+{
+  const now = Date.now(), y = new Date().getUTCFullYear();
+  for (const z of zones) {
+    const yi = yearInfo(z.id, y);
+    z.search = [z.place, z.win, z.id, displayId(z.id), zoneName(z.id, yi.stdAt), zoneName(z.id, yi.dstAt)]
+      .join(" ").toLowerCase();
+  }
+}
+function zoneLabel(z, nowMs) { return `(UTC${fmtOffset(offsetMinutes(z.id, nowMs))}) ${z.place}`; }
+function sortedZones(list, nowMs) {
+  return list.map(z => ({ z, o: offsetMinutes(z.id, nowMs) }))
+    .sort((a, b) => a.o - b.o || a.z.place.localeCompare(b.z.place)).map(x => x.z);
+}
+
+// ======================================================================================
+//  Settings (saved in this browser)
+// ======================================================================================
+const STORE_KEY = "bigClockTimeZones.v1";
+const COLORS = ["#ff0000", "#00ff00", "#00bfff", "#ffff00"];     // Red, Green, Blue, Yellow
+const defaultH24 = (() => {
+  try { const hc = new Intl.DateTimeFormat(undefined, { hour: "numeric" }).resolvedOptions().hourCycle; return hc === "h23" || hc === "h24"; }
+  catch (e) { return false; }
+})();
+const state = { zone: LOCAL_ID, color: 0, details: false, h24: defaultH24, date: true, cities: true, pins: null, seenHelp: false };
+try { Object.assign(state, JSON.parse(localStorage.getItem(STORE_KEY) || "{}")); } catch (e) { /* defaults */ }
+if (!Array.isArray(state.pins)) state.pins = [LOCAL_ID, UTC_ID];
+state.pins = [...new Set(state.pins.map(canon).filter(id => id && zoneById.has(id)))];
+if (!zoneById.has(canon(state.zone) || "")) state.zone = LOCAL_ID; else state.zone = canon(state.zone);
+state.color = ((state.color | 0) % COLORS.length + COLORS.length) % COLORS.length;
+function save() { try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (e) { /* private mode etc. */ } }
+
+// ======================================================================================
+//  Page elements
+// ======================================================================================
+const $ = id => document.getElementById(id);
+const el = {
+  clock: $("clock"), cDate: $("cDate"), cTime: $("cTime"), cities: $("cities"), details: $("details"),
+  search: $("search"), zone: $("zone"), fStd: $("fStd"), fDst: $("fDst"), fId: $("fId"), fOff: $("fOff"),
+  fBegin: $("fBegin"), fEnd: $("fEnd"), fChange: $("fChange"), status: $("status"),
+  help: $("help"), helpBtn: $("helpBtn"), closeHelp: $("closeHelp"), toast: $("toast")
+};
+const setText = (node, s) => { if (node.textContent !== s) node.textContent = s; };
+
+// ---- Zone dropdown and search ---------------------------------------------------------
+let listedIds = [];
+function fillZoneList() {
+  const words = el.search.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const now = Date.now();
+  const match = z => words.every(w => z.search.includes(w));
+  const main = sortedZones(zones.filter(z => !z.extra && match(z)), now);
+  const extra = sortedZones(zones.filter(z => z.extra && match(z)), now);
+  const sel = el.zone;
+  sel.textContent = "";
+  const group = (label, list) => {
+    if (!list.length) return;
+    const g = document.createElement("optgroup");
+    g.label = label;
+    for (const z of list) { const o = new Option(zoneLabel(z, now), z.id); g.appendChild(o); }
+    sel.appendChild(g);
+  };
+  group("Time zones", main);
+  group("More places (IANA)", extra);
+  listedIds = [...main, ...extra].map(z => z.id);
+  sel.value = state.zone;
+  if (sel.value !== state.zone) sel.selectedIndex = -1;
+  el.search.classList.toggle("nomatch", words.length > 0 && listedIds.length === 0);
+}
+el.search.addEventListener("input", fillZoneList);
+el.search.addEventListener("keydown", e => {
+  if (e.key === "Enter") {
+    e.stopPropagation();                               // don't let the page also treat it as "toggle details"
+    e.preventDefault();
+    if (listedIds.length) { if (!listedIds.includes(state.zone)) selectZone(listedIds[0]); el.search.blur(); }
+  } else if (e.key === "ArrowDown") {
+    e.preventDefault(); e.stopPropagation(); el.zone.focus();
+  }
+});
+el.zone.addEventListener("change", () => { if (el.zone.value) selectZone(el.zone.value); });
+
+function selectZone(id) {
+  const c = canon(id);
+  if (!c || !zoneById.has(c)) return;
+  state.zone = c;
+  el.zone.value = c;
+  if (el.zone.value !== c) el.zone.selectedIndex = -1;
+  cache.id = null;
+  save();
+  update();
+}
+function stepZone(dir) {
+  // Step through the filtered list only while the details (and so the search box) are on screen.
+  if (!state.details && el.search.value) { el.search.value = ""; fillZoneList(); }
+  if (!listedIds.length) return;
+  let i = listedIds.indexOf(state.zone);
+  i = i < 0 ? 0 : (i + dir + listedIds.length) % listedIds.length;
+  selectZone(listedIds[i]);
+}
+
+// ---- Pinned places ---------------------------------------------------------------------
+function buildTiles() {
+  el.cities.textContent = "";
+  const now = Date.now();
+  const list = sortedZones(state.pins.map(id => zoneById.get(id)).filter(Boolean), now);
+  for (const z of list) {
+    const t = document.createElement("div");
+    t.className = "tile"; t.tabIndex = 0; t.dataset.id = z.id;
+    t.title = `${z.place}${z.win ? " · " + z.win : ""} · ${displayId(z.id)}\nClick: show on the big clock · Right-click / long-press: unpin`;
+    t.innerHTML = '<div class="place"></div><div class="time"></div><div class="rel"></div>';
+    t.querySelector(".place").textContent = z.place;
+    el.cities.appendChild(t);
+  }
+  if (!list.length) {
+    const p = document.createElement("div");
+    p.className = "empty";
+    p.textContent = "No pinned places. Press P (or ? → Pin) to pin the zone on the big clock. W hides this strip.";
+    el.cities.appendChild(p);
+  }
+}
+el.cities.addEventListener("click", e => {
+  const t = e.target.closest(".tile"); if (t) { el.search.value = ""; fillZoneList(); selectZone(t.dataset.id); }
+});
+el.cities.addEventListener("keydown", e => {
+  const t = e.target.closest(".tile");
+  if (t && e.key === "Enter") { e.preventDefault(); e.stopPropagation(); selectZone(t.dataset.id); }
+  if (t && (e.key === "Delete" || e.key === "Backspace")) { e.preventDefault(); e.stopPropagation(); unpin(t.dataset.id); }
+});
+el.cities.addEventListener("contextmenu", e => {
+  const t = e.target.closest(".tile"); if (!t) return;
+  e.preventDefault(); unpin(t.dataset.id);
+});
+function unpin(id) {
+  state.pins = state.pins.filter(p => p !== id);
+  save(); buildTiles(); update();
+  toast(`Unpinned ${zoneById.get(id).place}`);
+}
+function togglePin() {
+  const z = zoneById.get(state.zone);
+  if (state.pins.includes(state.zone)) { unpin(state.zone); return; }
+  state.pins.push(state.zone);
+  if (!state.cities) toggleCities();
+  save(); buildTiles(); update();
+  toast(`Pinned ${z.place}`);
+}
+function updateTiles(nowMs, mainOff, mainDay) {
+  if (!state.cities) return;
+  const h24 = state.h24;
+  for (const t of el.cities.querySelectorAll(".tile")) {
+    const id = t.dataset.id, off = offsetMinutes(id, nowMs), d = shifted(nowMs, off);
+    const isMain = id === state.zone, diff = off - mainOff;
+    let rel = isMain ? "● on the big clock" : diff === 0 ? "same time" : `${diff > 0 ? "+" : "−"}${fmtShortSpan(diff)}`;
+    const dayDiff = Math.round((Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) - mainDay) / 864e5);
+    if (!isMain && dayDiff) rel += dayDiff > 0 ? ", tomorrow" : ", yesterday";
+    rel += `   ·   UTC${fmtOffset(off)}`;
+    setText(t.children[1], `${fmtTime(d, h24, false)}  ${fmtWeekday(d)}`);
+    setText(t.children[2], rel);
+    const h = d.getUTCHours();
+    const color = h >= 8 && h < 18 ? "var(--work)" : h >= 6 && h < 22 ? "var(--edge)" : "var(--night)";
+    if (t.style.color !== color) t.style.color = color;
+    t.classList.toggle("sel", isMain);
+  }
+}
+
+// ======================================================================================
+//  The clock
+// ======================================================================================
+const cache = { id: null, year: -1, trans: [], next: null, nextAt: 0 };
+function refreshCache(tz, nowMs, year) {
+  if (cache.id !== tz || cache.year !== year) {
+    cache.id = tz; cache.year = year; cache.trans = transitionsInYear(tz, year); cache.nextAt = 0;
+  }
+  const stale = !cache.nextAt || (cache.next && nowMs >= cache.next.utc) || (!cache.next && nowMs - cache.nextAt > 864e5);
+  if (stale) { cache.next = nextTransition(tz, nowMs); cache.nextAt = nowMs; }
+}
+
+let lastTitle = "", lastListRefresh = 0;
+function update() {
+  const nowMs = Date.now();
+  const tz = state.zone, z = zoneById.get(tz);
+  const off = offsetMinutes(tz, nowMs);
+  const d = shifted(nowMs, off);
+  const year = d.getUTCFullYear();
+  refreshCache(tz, nowMs, year);
+  const yi = yearInfo(tz, year);
+  const dst = off > yi.std;
+
+  // Big clock
+  setText(el.cDate, state.date ? fmtDate(d) : "");
+  setText(el.cTime, fmtTime(d, state.h24, true));
+  fitClock(false);
+
+  // Pinned places
+  updateTiles(nowMs, off, Date.UTC(year, d.getUTCMonth(), d.getUTCDate()));
+
+  // Details
+  const begin = cache.trans.find(x => x.after > x.before);
+  const end = cache.trans.find(x => x.after < x.before);
+  const hasDst = yi.dst > yi.std || cache.trans.length > 0;
+  const stdName = zoneName(tz, yi.stdAt), dstName = zoneName(tz, yi.dstAt);
+  setText(el.fStd, stdName);
+  setText(el.fDst, hasDst && dstName !== stdName ? dstName : "(no daylight saving)");
+  setText(el.fId, displayId(tz) + (z.win ? ` (Windows: ${z.win})` : ""));
+  setText(el.fOff, `UTC${fmtOffset(off)}${dst ? "  (DST)" : ""}`);
+  const none = `None in ${year}`;
+  const describe = x => `${fmtDay(shifted(x.utc, x.before))}\n${fmtChange(x, state.h24)}`;
+  el.fBegin.style.whiteSpace = el.fEnd.style.whiteSpace = "pre-line";
+  setText(el.fBegin, begin ? describe(begin) : none);
+  setText(el.fEnd, end ? describe(end) : none);
+  const change = begin || end;
+  const changeText = change ? fmtDuration(change.after - change.before) : "—";
+  setText(el.fChange, changeText);
+
+  // Status line
+  const currentName = zoneName(tz, nowMs);
+  const mine = offsetMinutes(LOCAL_ID, nowMs), diff = off - mine;
+  const diffText = diff === 0 ? "same time as your device"
+    : `${fmtDuration(diff)} ${diff > 0 ? "ahead of" : "behind"} your device (UTC${fmtOffset(mine)})`;
+  let nextText = "No clock changes scheduled";
+  if (cache.next) {
+    const n = cache.next;
+    nextText = `Next clock change: ${fmtDay(shifted(n.utc, n.before))} ${fmtChange(n, state.h24)} ` +
+      `(${n.after > n.before ? "forward" : "back"} ${fmtDuration(n.after - n.before)}, ${fmtCountdown(n.utc - nowMs)})`;
+  }
+  setText(el.status, `Now: ${currentName}  •  UTC${fmtOffset(off)}  •  ${diffText}  •  ${nextText}`);
+
+  // Window title, like the Windows app
+  const title = `${z.place} | ${currentName} | UTC Offset: ${fmtOffset(off)} | ` +
+    `Start DST: ${begin ? fmtDay(shifted(begin.utc, begin.before)) : "-"} | ` +
+    `End DST: ${end ? fmtDay(shifted(end.utc, end.before)) : "-"} | Timechange: ${changeText}`;
+  if (title !== lastTitle) { document.title = title; lastTitle = title; }
+
+  // Offsets in the list labels change at DST: refresh them now and then.
+  if (nowMs - lastListRefresh > 3600e3 && document.activeElement !== el.zone) { lastListRefresh = nowMs; fillZoneList(); }
+}
+
+// ---- Fit the clock text to its box -----------------------------------------------------
+const measureCtx = document.createElement("canvas").getContext("2d");
+let fitKey = "";
+function fitClock(force) {
+  const W = el.clock.clientWidth, H = el.clock.clientHeight;
+  if (W < 20 || H < 20) return;
+  const eights = s => s.replace(/\d/g, "8");          // digits share one width, so the size stays steady
+  const dt = eights(el.cDate.textContent), tt = eights(el.cTime.textContent);
+  const key = `${dt}|${tt}|${W}x${H}`;
+  if (!force && key === fitKey) return;
+  fitKey = key;
+  const family = getComputedStyle(el.clock).fontFamily, P = 100, LH = 1.1;
+  measureCtx.font = `${P}px ${family}`;
+  const w = s => measureCtx.measureText(s).width;
+  const oneW = w(tt) + (dt ? w(dt) + 0.6 * P : 0);
+  const one = Math.min(W * 0.96 / oneW * P, H * 0.92 / LH);
+  let two = 0;
+  if (dt) two = Math.min(W * 0.96 / Math.max(w(dt), w(tt)) * P, H * 0.92 / (2 * LH));
+  const stack = two > one * 1.15;                    // tall, narrow screens: date above time
+  el.clock.classList.toggle("stack", stack);
+  el.clock.style.fontSize = Math.max(10, Math.floor(stack ? two : one)) + "px";
+}
+new ResizeObserver(() => fitClock(true)).observe(el.clock);
+
+// ---- Timer, aligned to just after each whole second ------------------------------------
+let timer = 0;
+function tick() { clearTimeout(timer); update(); timer = setTimeout(tick, 1000 - Date.now() % 1000 + 20); }
+document.addEventListener("visibilitychange", () => { if (!document.hidden) tick(); });
+
+// ======================================================================================
+//  Actions
+// ======================================================================================
+function applyColor() { el.clock.style.color = COLORS[state.color]; }
+function cycleColor() { state.color = (state.color + 1) % COLORS.length; applyColor(); save(); }
+function toggleDetails() { state.details = !state.details; el.details.hidden = !state.details; save(); update(); fitClock(true); }
+function toggleCities() { state.cities = !state.cities; el.cities.hidden = !state.cities; save(); update(); fitClock(true); }
+function toggle24() { state.h24 = !state.h24; save(); update(); }
+function toggleDate() { state.date = !state.date; save(); update(); }
+function focusSearch() {
+  if (!state.details) toggleDetails();
+  el.search.focus(); el.search.select();
+}
+function toggleFullScreen() {
+  const d = document;
+  if (d.fullscreenElement || d.webkitFullscreenElement) (d.exitFullscreen || d.webkitExitFullscreen).call(d);
+  else { const r = d.documentElement; const f = r.requestFullscreen || r.webkitRequestFullscreen; if (f) f.call(r); else toast("Full screen isn't available in this browser"); }
+}
+async function copyTime() {
+  const text = `${el.cDate.textContent ? el.cDate.textContent + "  " : ""}${el.cTime.textContent}  ${zoneLabel(zoneById.get(state.zone), Date.now())}`;
+  try { await navigator.clipboard.writeText(text); }
+  catch (e) {
+    const ta = document.createElement("textarea"); ta.value = text; document.body.appendChild(ta); ta.select();
+    try { document.execCommand("copy"); } catch (e2) { /* ignore */ } ta.remove();
+  }
+  toast("Copied: " + text);
+}
+let toastTimer = 0;
+function toast(msg) {
+  el.toast.textContent = msg; el.toast.classList.add("show");
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => el.toast.classList.remove("show"), 2600);
+}
+function openHelp() { el.help.hidden = false; el.closeHelp.focus(); if (!state.seenHelp) { state.seenHelp = true; save(); } }
+function closeHelp() { el.help.hidden = true; el.helpBtn.blur(); }
+const helpOpen = () => !el.help.hidden;
+
+const actions = {
+  details: toggleDetails, cities: toggleCities, pin: togglePin, color: cycleColor, h24: toggle24, date: toggleDate,
+  local: () => { el.search.value = ""; fillZoneList(); selectZone(LOCAL_ID); },
+  utc: () => { el.search.value = ""; fillZoneList(); selectZone(UTC_ID); },
+  search: () => { closeHelp(); focusSearch(); }, full: toggleFullScreen, copy: copyTime
+};
+el.help.addEventListener("click", e => {
+  const b = e.target.closest("button[data-act]");
+  if (b) { actions[b.dataset.act](); return; }
+  if (e.target === el.help) closeHelp();
+});
+el.closeHelp.addEventListener("click", closeHelp);
+el.helpBtn.addEventListener("click", () => helpOpen() ? closeHelp() : openHelp());
+
+// ---- Mouse on the big clock (original bindings) ----------------------------------------
+el.clock.addEventListener("click", toggleDetails);
+let hoverTimer = 0;
+el.clock.addEventListener("pointerenter", e => {
+  if (e.pointerType !== "mouse") return;               // hover means nothing on touch screens
+  clearTimeout(hoverTimer);
+  hoverTimer = setTimeout(cycleColor, 400);           // like Windows' MouseHover: after a short rest
+});
+el.clock.addEventListener("pointerleave", () => clearTimeout(hoverTimer));
+
+// ---- Keyboard ---------------------------------------------------------------------------
+document.addEventListener("keydown", e => {
+  const typing = document.activeElement === el.search || document.activeElement === el.zone;
+  const k = e.key, ctrl = e.ctrlKey || e.metaKey;
+
+  // Keys that work everywhere
+  if (k === "F1") { e.preventDefault(); helpOpen() ? closeHelp() : openHelp(); return; }
+  if (k === "F11" || (e.altKey && k === "Enter")) { e.preventDefault(); toggleFullScreen(); return; }
+  if (k === "F3" || (ctrl && k.toLowerCase() === "f")) { e.preventDefault(); closeHelp(); focusSearch(); return; }
+  if (k === "Escape") {
+    if (helpOpen()) { closeHelp(); return; }
+    if (document.activeElement === el.search && el.search.value) { el.search.value = ""; fillZoneList(); return; }
+    if (typing) { document.activeElement.blur(); return; }
+    if (el.search.value) { el.search.value = ""; fillZoneList(); }
+    return;                                           // the browser leaves full screen by itself
+  }
+  if (typing) return;                                 // let the search box and list have every other key
+  if (helpOpen()) { if (k === "?") closeHelp(); return; }
+  if (e.target.closest && e.target.closest("button, .tile") && (k === " " || k === "Enter")) return;
+  if (e.altKey) return;
+
+  if (ctrl) {
+    if (k.toLowerCase() === "c" && !String(window.getSelection())) { e.preventDefault(); copyTime(); }
+    return;
+  }
+  let handled = true;
+  switch (k) {
+    case " ": case "Enter": toggleDetails(); break;
+    case "PageDown": case "ArrowDown": case "ArrowRight": stepZone(+1); break;
+    case "PageUp": case "ArrowUp": case "ArrowLeft": stepZone(-1); break;
+    case "Home": case "l": case "L": actions.local(); break;
+    case "u": case "U": actions.utc(); break;
+    case "c": case "C": cycleColor(); break;
+    case "h": case "H": toggle24(); break;
+    case "d": case "D": toggleDate(); break;
+    case "p": case "P": togglePin(); break;
+    case "w": case "W": toggleCities(); break;
+    case "t": case "T": toast("Keep-on-top is only possible in the Windows app"); break;
+    case "?": case "/": openHelp(); break;
+    default: handled = false;
+  }
+  if (handled) e.preventDefault();
+});
+
+// ======================================================================================
+//  Start
+// ======================================================================================
+el.details.hidden = !state.details;
+el.cities.hidden = !state.cities;
+applyColor();
+fillZoneList();
+lastListRefresh = Date.now();
+buildTiles();
+tick();
+fitClock(true);
+if (!state.seenHelp) setTimeout(() => toast("Tip: click the clock for time-zone details · press ? for all controls"), 800);
+
+// For testing from the console: window.bigClock.offsetMinutes("Asia/Kolkata", Date.now())
+window.bigClock = { offsetMinutes, findTransitions, transitionsInYear, nextTransition, zones, state, canon };
+})();
+</script>
+</body>
+</html>
