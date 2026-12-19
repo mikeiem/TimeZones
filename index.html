@@ -5,7 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="description" content="A big, full-screen world clock: any time zone, correct daylight-saving time, and a strip of pinned places for people who work across time zones or travel.">
 <meta name="theme-color" content="#000000">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="TimeZones">
 <title>BIG Clock TimeZones</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12'/%3E%3Cg fill='none' stroke='%23780000' stroke-width='1.6'%3E%3Cellipse cx='32' cy='32' rx='10' ry='23'/%3E%3Cpath d='M9 32h46M12 21h40M12 43h40'/%3E%3C/g%3E%3Ccircle cx='32' cy='32' r='22.5' fill='none' stroke='red' stroke-width='4'/%3E%3Cpath d='M32 15v17l11 6.5' fill='none' stroke='%23fff' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="apple-touch-icon" sizes="180x180" href="data:image/png;base64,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">
 <style>
   :root {
     --clock: #ff0000;
@@ -42,6 +48,7 @@
     cursor: pointer; user-select: none; -webkit-user-select: none;
     overflow: hidden;
     -webkit-tap-highlight-color: transparent;
+    touch-action: pan-y pinch-zoom;            /* sideways swipes are ours: next / previous pinned place */
   }
   #cMain { display: flex; align-items: center; justify-content: center; }
   #clock.stack #cMain { flex-direction: column; }
@@ -198,12 +205,14 @@
       <button type="button" data-act="local">My zone</button>
       <button type="button" data-act="utc">UTC</button>
       <button type="button" data-act="search">Search</button>
+      <button type="button" data-act="awake">Keep screen awake</button>
       <button type="button" data-act="full">Full screen</button>
       <button type="button" data-act="copy">Copy time</button>
     </div>
     <h3>Mouse / touch</h3>
     <table>
       <tr><td>Click (tap) the big clock</td><td>Show / hide the time-zone details</td></tr>
+      <tr><td>Swipe the clock left / right</td><td>Next / previous pinned place (touch screens)</td></tr>
       <tr><td>Hover over the clock</td><td>Change colour: Red, Green, Blue, Yellow</td></tr>
       <tr><td>Click a place tile</td><td>Show that place on the big clock</td></tr>
       <tr><td>Right-click (long-press) a tile</td><td>Unpin it</td></tr>
@@ -223,6 +232,7 @@
       <tr><td><kbd>H</kbd></td><td>12 / 24-hour clock</td></tr>
       <tr><td><kbd>D</kbd></td><td>Show / hide the date</td></tr>
       <tr><td><kbd>Z</kbd></td><td>Show / hide the zone name under the time</td></tr>
+      <tr><td><kbd>A</kbd></td><td>Keep the screen awake: on / off</td></tr>
       <tr><td><kbd>T</kbd></td><td>Keep on top (Windows app only; a web page can't do this)</td></tr>
       <tr><td><kbd>F11</kbd> or <kbd>Alt</kbd>+<kbd>Enter</kbd></td><td>Full screen (Esc to leave)</td></tr>
       <tr><td><kbd>Ctrl</kbd>+<kbd>C</kbd></td><td>Copy the time and zone</td></tr>
@@ -233,6 +243,9 @@
        <span class="sw" style="background:var(--edge)"></span>early morning / evening &nbsp;
        <span class="sw" style="background:var(--night)"></span>night</p>
     <p>+/− is the difference from the big clock; "tomorrow" / "yesterday" when the date there is different.</p>
+    <h3>On iPhone and iPad</h3>
+    <p>For a full-screen clock with its own icon: open this page in Safari, tap Share, then
+       <b>Add to Home Screen</b>. The Home Screen app keeps its own settings, so pin your places again there.</p>
     <h3>About the times</h3>
     <p>Times, offsets and daylight-saving dates come from your browser's own time-zone database
        (the IANA database, via the Intl API), so half-hour and 45-minute zones and every zone's
@@ -596,7 +609,7 @@ const defaultH24 = (() => {
   try { const hc = new Intl.DateTimeFormat(undefined, { hour: "numeric" }).resolvedOptions().hourCycle; return hc === "h23" || hc === "h24"; }
   catch (e) { return false; }
 })();
-const state = { zone: LOCAL_ID, color: 0, details: false, h24: defaultH24, date: true, zoneTag: true, cities: true, pins: null, seenHelp: false };
+const state = { zone: LOCAL_ID, color: 0, details: false, h24: defaultH24, date: true, zoneTag: true, awake: true, cities: true, pins: null, seenHelp: false };
 try { Object.assign(state, JSON.parse(localStorage.getItem(STORE_KEY) || "{}")); } catch (e) { /* defaults */ }
 if (!Array.isArray(state.pins)) state.pins = [LOCAL_ID, UTC_ID];
 state.pins = [...new Set(state.pins.map(canon).filter(id => id && zoneById.has(id)))];
@@ -863,6 +876,43 @@ function toggleCities() { state.cities = !state.cities; el.cities.hidden = !stat
 function toggle24() { state.h24 = !state.h24; save(); update(); }
 function toggleDate() { state.date = !state.date; save(); update(); }
 function toggleZoneTag() { state.zoneTag = !state.zoneTag; save(); update(); }
+
+// ---- Keep the screen awake (Screen Wake Lock) -------------------------------------------
+// The browser drops the lock whenever the page is hidden, so it is asked for again on return.
+let wakeLock = null, wakePending = false;
+async function holdAwake() {
+  if (!state.awake || wakeLock || wakePending || document.hidden || !("wakeLock" in navigator)) return;
+  wakePending = true;
+  try {
+    const lock = await navigator.wakeLock.request("screen");
+    lock.addEventListener("release", () => { if (wakeLock === lock) wakeLock = null; });
+    if (state.awake) wakeLock = lock; else lock.release();
+  } catch (e) { /* refused, e.g. low battery: tried again at the next tap or return */ }
+  wakePending = false;
+}
+async function toggleAwake() {
+  if (!("wakeLock" in navigator)) { toast("This browser can't keep the screen awake"); return; }
+  state.awake = !state.awake; save();
+  if (state.awake) {
+    await holdAwake();
+    toast(wakeLock ? "Screen stays awake while the clock is showing" : "Your device refused for now (low battery?)");
+  } else {
+    if (wakeLock) wakeLock.release();
+    toast("Screen can sleep as usual");
+  }
+}
+document.addEventListener("visibilitychange", holdAwake);
+document.addEventListener("click", holdAwake);
+
+// ---- Next / previous pinned place (swipe) ------------------------------------------------
+function stepPin(dir) {
+  const ids = sortedZones([...new Set([...state.pins, state.zone])].map(id => zoneById.get(id)), Date.now()).map(z => z.id);
+  if (ids.length < 2) { toast("Pin more places to swipe between them"); return; }
+  if (el.search.value) { el.search.value = ""; fillZoneList(); }
+  selectZone(ids[(ids.indexOf(state.zone) + dir + ids.length) % ids.length]);
+  if (!state.zoneTag) toast(zoneById.get(state.zone).place);
+}
+
 function focusSearch() {
   if (!state.details) toggleDetails();
   el.search.focus(); el.search.select();
@@ -870,7 +920,7 @@ function focusSearch() {
 function toggleFullScreen() {
   const d = document;
   if (d.fullscreenElement || d.webkitFullscreenElement) (d.exitFullscreen || d.webkitExitFullscreen).call(d);
-  else { const r = d.documentElement; const f = r.requestFullscreen || r.webkitRequestFullscreen; if (f) f.call(r); else toast("Full screen isn't available in this browser"); }
+  else { const r = d.documentElement; const f = r.requestFullscreen || r.webkitRequestFullscreen; if (f) f.call(r); else toast("For full screen on iPhone: Share, then Add to Home Screen"); }
 }
 async function copyTime() {
   const text = `${el.cDate.textContent ? el.cDate.textContent + "  " : ""}${el.cTime.textContent}  ${zoneLabel(zoneById.get(state.zone), Date.now())}`;
@@ -894,7 +944,7 @@ const actions = {
   details: toggleDetails, cities: toggleCities, pin: togglePin, color: cycleColor, h24: toggle24, date: toggleDate, zoneTag: toggleZoneTag,
   local: () => { el.search.value = ""; fillZoneList(); selectZone(LOCAL_ID); },
   utc: () => { el.search.value = ""; fillZoneList(); selectZone(UTC_ID); },
-  search: () => { closeHelp(); focusSearch(); }, full: toggleFullScreen, copy: copyTime
+  search: () => { closeHelp(); focusSearch(); }, full: toggleFullScreen, awake: toggleAwake, copy: copyTime
 };
 el.help.addEventListener("click", e => {
   const b = e.target.closest("button[data-act]");
@@ -905,7 +955,21 @@ el.closeHelp.addEventListener("click", closeHelp);
 el.helpBtn.addEventListener("click", () => helpOpen() ? closeHelp() : openHelp());
 
 // ---- Mouse on the big clock (original bindings) ----------------------------------------
-el.clock.addEventListener("click", toggleDetails);
+let swipe = null, swipedAt = 0;
+el.clock.addEventListener("click", () => { if (Date.now() - swipedAt > 400) toggleDetails(); });
+el.clock.addEventListener("pointerdown", e => {
+  if (e.pointerType === "mouse") return;
+  swipe = e.isPrimary ? { id: e.pointerId, x: e.clientX, y: e.clientY } : null;    // second finger: not a swipe
+});
+el.clock.addEventListener("pointercancel", () => { swipe = null; });
+el.clock.addEventListener("pointerup", e => {
+  if (!swipe || swipe.id !== e.pointerId) return;
+  const dx = e.clientX - swipe.x, dy = e.clientY - swipe.y;
+  swipe = null;
+  if (Math.abs(dx) < 45 || Math.abs(dx) < 1.5 * Math.abs(dy)) return;
+  swipedAt = Date.now();
+  stepPin(dx < 0 ? 1 : -1);
+});
 let hoverTimer = 0;
 el.clock.addEventListener("pointerenter", e => {
   if (e.pointerType !== "mouse") return;               // hover means nothing on touch screens
@@ -949,6 +1013,7 @@ document.addEventListener("keydown", e => {
     case "c": case "C": cycleColor(); break;
     case "h": case "H": toggle24(); break;
     case "d": case "D": toggleDate(); break;
+    case "a": case "A": toggleAwake(); break;
     case "z": case "Z": toggleZoneTag(); break;
     case "p": case "P": togglePin(); break;
     case "w": case "W": toggleCities(); break;
@@ -970,6 +1035,7 @@ lastListRefresh = Date.now();
 buildTiles();
 tick();
 fitClock(true);
+holdAwake();
 if (!state.seenHelp) setTimeout(() => toast("Tip: click the clock for time-zone details · press ? for all controls"), 800);
 
 // For testing from the console: window.bigClock.offsetMinutes("Asia/Kolkata", Date.now())
