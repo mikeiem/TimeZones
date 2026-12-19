@@ -22,9 +22,11 @@
     --work: #82eb82;
     --edge: #ffbe5a;
     --night: #8a8fa8;
+    --bg: #000;
+    --quiet: #9a9a9a;                  /* small text straight on the background */
   }
   * { box-sizing: border-box; }
-  html, body { margin: 0; height: 100%; background: #000; color: var(--value); }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--value); }
   body {
     font: 16px/1.35 "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
     overflow: hidden;
@@ -55,7 +57,7 @@
   /* Small, quiet "which zone is this?" line under the time (Z turns it on / off) */
   #cZone {
     flex: none; max-width: 94%; padding: .35em 0 .2em; text-align: center; white-space: normal;
-    color: #9a9a9a; line-height: 1.25; letter-spacing: .02em;
+    color: var(--quiet); line-height: 1.25; letter-spacing: .02em;
     font-family: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
     font-size: clamp(15px, 1.7vw, 30px);
   }
@@ -76,13 +78,14 @@
   .tile .place { color: #dcdcdc; font-size: 14px; }
   .tile .time { font-size: 25px; font-weight: 600; line-height: 1.2; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .tile .rel { font-size: 13px; }
-  .empty { color: #888; padding: 6px 4px; }
+  .empty { color: var(--quiet); padding: 6px 4px; }
 
   /* ---- Details ---- */
   #details {
     display: grid; grid-template-columns: minmax(250px, 25%) 1fr; gap: 4px 18px;
     padding: 6px 10px 8px;
   }
+  body.tinted #details { background: #0d0d0d; border-radius: 8px; margin: 2px 10px 10px; }  /* keeps the text readable */
   .pick { display: flex; flex-direction: column; gap: 6px; }
   input, select, button { font: inherit; }
   #search, #zone {
@@ -131,6 +134,22 @@
     background: #222; color: #fff; border: 1px solid #555; border-radius: 4px; padding: 6px 10px; cursor: pointer;
   }
   .actions button:hover, #closeHelp:hover { background: #333; }
+  .actions button[aria-pressed="true"] {
+    background: #19c24a; border-color: #8dffac; color: #000; font-weight: 700; box-shadow: 0 0 10px rgba(25,194,74,.55);
+  }
+  .actions button[aria-pressed="true"]::before { content: "\2713\00a0"; }
+  .actions button[aria-pressed="true"]:hover { background: #3ddc6b; }
+  #help .legend { margin: 8px 0 0; }
+  #help .legend b { background: #19c24a; color: #000; border-radius: 3px; padding: 0 5px; }
+  #preview {
+    margin-top: 8px; padding: 6px 10px; border: 1px solid #555; border-radius: 6px; text-align: center;
+    font: 34px/1.2 "Microsoft Sans Serif", Arial, Helvetica, sans-serif; font-variant-numeric: tabular-nums; white-space: nowrap;
+  }
+  .swatches { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
+  .swatches span { flex: 0 0 92px; color: #bbb; font-size: 14px; }
+  .swatches div { flex: 1 1 200px; display: flex; flex-wrap: wrap; gap: 8px; }
+  .swatches button { width: 34px; height: 34px; border-radius: 50%; border: 2px solid #777; padding: 0; cursor: pointer; }
+  .swatches button[aria-pressed="true"] { border-color: #000; box-shadow: 0 0 0 3px #19c24a; }
   .help-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
   .sw { display: inline-block; width: .9em; height: .9em; border-radius: 2px; vertical-align: -1px; margin-right: 4px; }
   #toast {
@@ -158,7 +177,7 @@
 </head>
 <body>
 <main id="app">
-  <div id="clock" title="Click: show / hide time-zone details · Hover: change colour" role="timer" aria-live="off">
+  <div id="clock" title="Click: show / hide time-zone details · Hover: next color" role="timer" aria-live="off">
     <div id="cMain"><span id="cDate"></span><span id="cTime"></span></div>
     <div id="cZone"></div>
   </div>
@@ -182,7 +201,7 @@
       <div><dt>Time Change</dt><dd id="fChange"></dd></div>
     </dl>
     <p id="status"></p>
-    <p id="hint">Click clock or Space: show/hide details • W: places strip • P: pin this zone • Hover clock or C: colour • PgUp/PgDn: next zone • ?: all keys</p>
+    <p id="hint">Click clock or Space: show/hide details • W: places strip • P: pin this zone • C / B: clock / background color • F: full screen • PgUp/PgDn: next zone • ?: all keys</p>
   </section>
 </main>
 
@@ -194,26 +213,38 @@
       <h2 id="helpTitle">BIG Clock TimeZones: controls</h2>
       <button id="closeHelp" type="button">Close (Esc)</button>
     </div>
-    <div class="actions" aria-label="Quick actions">
+    <p class="legend"><b>&#10003; Green</b> means it is on now.</p>
+    <div class="actions" aria-label="On / off">
       <button type="button" data-act="details">Details</button>
       <button type="button" data-act="cities">Places strip</button>
-      <button type="button" data-act="pin">Pin / unpin zone</button>
-      <button type="button" data-act="color">Colour</button>
-      <button type="button" data-act="h24">12 / 24 h</button>
+      <button type="button" data-act="pin">Pin this zone</button>
       <button type="button" data-act="date">Date</button>
       <button type="button" data-act="zoneTag">Zone under clock</button>
-      <button type="button" data-act="local">My zone</button>
-      <button type="button" data-act="utc">UTC</button>
-      <button type="button" data-act="search">Search</button>
       <button type="button" data-act="awake">Keep screen awake</button>
       <button type="button" data-act="full">Full screen</button>
+    </div>
+    <div class="actions" aria-label="Choose">
+      <button type="button" data-act="h12on">12-hour</button>
+      <button type="button" data-act="h24on">24-hour</button>
+      <button type="button" data-act="local">My zone</button>
+      <button type="button" data-act="utc">UTC</button>
+    </div>
+    <div class="actions" aria-label="Do">
+      <button type="button" data-act="search">Search zones…</button>
       <button type="button" data-act="copy">Copy time</button>
+    </div>
+    <h3>Colors</h3>
+    <div id="preview" aria-hidden="true"></div>
+    <div class="swatches"><span>Clock</span><div id="fgSwatches"></div></div>
+    <div class="swatches"><span>Background</span><div id="bgSwatches"></div></div>
+    <div class="actions">
+      <button type="button" data-act="hover">Hovering over the clock changes its color</button>
     </div>
     <h3>Mouse / touch</h3>
     <table>
       <tr><td>Click (tap) the big clock</td><td>Show / hide the time-zone details</td></tr>
       <tr><td>Swipe the clock left / right</td><td>Next / previous pinned place (touch screens)</td></tr>
-      <tr><td>Hover over the clock</td><td>Change colour: Red, Green, Blue, Yellow</td></tr>
+      <tr><td>Hover over the clock</td><td>Next clock color (picking a color above turns this off)</td></tr>
       <tr><td>Click a place tile</td><td>Show that place on the big clock</td></tr>
       <tr><td>Right-click (long-press) a tile</td><td>Unpin it</td></tr>
       <tr><td>Time-zone list</td><td>Pick any time zone</td></tr>
@@ -228,13 +259,14 @@
       <tr><td><kbd>Home</kbd> or <kbd>L</kbd></td><td>Back to your own time zone</td></tr>
       <tr><td><kbd>U</kbd></td><td>UTC</td></tr>
       <tr><td><kbd>F3</kbd> or <kbd>Ctrl</kbd>+<kbd>F</kbd></td><td>Search zones (Enter = pick, Esc = clear)</td></tr>
-      <tr><td><kbd>C</kbd></td><td>Change colour</td></tr>
+      <tr><td><kbd>C</kbd></td><td>Next clock color</td></tr>
+      <tr><td><kbd>B</kbd></td><td>Next background color</td></tr>
       <tr><td><kbd>H</kbd></td><td>12 / 24-hour clock</td></tr>
       <tr><td><kbd>D</kbd></td><td>Show / hide the date</td></tr>
       <tr><td><kbd>Z</kbd></td><td>Show / hide the zone name under the time</td></tr>
       <tr><td><kbd>A</kbd></td><td>Keep the screen awake: on / off</td></tr>
       <tr><td><kbd>T</kbd></td><td>Keep on top (Windows app only; a web page can't do this)</td></tr>
-      <tr><td><kbd>F11</kbd> or <kbd>Alt</kbd>+<kbd>Enter</kbd></td><td>Full screen (Esc to leave)</td></tr>
+      <tr><td><kbd>F</kbd>, <kbd>F11</kbd> or <kbd>Alt</kbd>+<kbd>Enter</kbd></td><td>Full screen on / off (Esc also leaves)</td></tr>
       <tr><td><kbd>Ctrl</kbd>+<kbd>C</kbd></td><td>Copy the time and zone</td></tr>
       <tr><td><kbd>F1</kbd> or <kbd>?</kbd></td><td>This help</td></tr>
     </table>
@@ -604,17 +636,28 @@ function sortedZones(list, nowMs) {
 //  Settings (saved in this browser)
 // ======================================================================================
 const STORE_KEY = "bigClockTimeZones.v1";
-const COLORS = ["#ff0000", "#00ff00", "#00bfff", "#ffff00"];     // Red, Green, Blue, Yellow
+// Clock colors: the Windows app's four first. Add new ones at the end (the position is what gets saved).
+const COLORS = [["Red","#ff0000"],["Green","#00ff00"],["Sky blue","#00bfff"],["Yellow","#ffff00"],["Blue","#2f6bff"],
+  ["Orange","#ff9500"],["Pink","#ff5fc8"],["Purple","#b57bff"],["Aqua","#00ffe1"],["White","#ffffff"],["Black","#000000"]];
+const BACKS = [["Black","#000000"],["Charcoal","#262b31"],["Navy","#07173f"],["Blue","#0a3fb5"],["Teal","#00484d"],
+  ["Green","#0b4a22"],["Maroon","#560b14"],["Purple","#35125e"],["Brown","#47290f"],["Light blue","#bfe3ff"],["Cream","#fff6dc"],["White","#ffffff"]];
+function luminance(hex) {
+  const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255).map(v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4);
+  return .2126 * r + .7152 * g + .0722 * b;
+}
+function contrast(a, b) { const x = luminance(a), y = luminance(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); }
+const readable = (fg, bg) => contrast(COLORS[fg][1], BACKS[bg][1]) >= 2;
 const defaultH24 = (() => {
   try { const hc = new Intl.DateTimeFormat(undefined, { hour: "numeric" }).resolvedOptions().hourCycle; return hc === "h23" || hc === "h24"; }
   catch (e) { return false; }
 })();
-const state = { zone: LOCAL_ID, color: 0, details: false, h24: defaultH24, date: true, zoneTag: true, awake: true, cities: true, pins: null, seenHelp: false };
+const state = { zone: LOCAL_ID, color: 0, bg: 0, hover: true, details: false, h24: defaultH24, date: true, zoneTag: true, awake: true, cities: true, pins: null, seenHelp: false };
 try { Object.assign(state, JSON.parse(localStorage.getItem(STORE_KEY) || "{}")); } catch (e) { /* defaults */ }
 if (!Array.isArray(state.pins)) state.pins = [LOCAL_ID, UTC_ID];
 state.pins = [...new Set(state.pins.map(canon).filter(id => id && zoneById.has(id)))];
 if (!zoneById.has(canon(state.zone) || "")) state.zone = LOCAL_ID; else state.zone = canon(state.zone);
 state.color = ((state.color | 0) % COLORS.length + COLORS.length) % COLORS.length;
+state.bg = ((state.bg | 0) % BACKS.length + BACKS.length) % BACKS.length;
 function save() { try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (e) { /* private mode etc. */ } }
 
 // ======================================================================================
@@ -625,7 +668,7 @@ const el = {
   clock: $("clock"), cDate: $("cDate"), cTime: $("cTime"), cMain: $("cMain"), cZone: $("cZone"), cities: $("cities"), details: $("details"),
   search: $("search"), zone: $("zone"), fStd: $("fStd"), fDst: $("fDst"), fId: $("fId"), fOff: $("fOff"),
   fBegin: $("fBegin"), fEnd: $("fEnd"), fChange: $("fChange"), status: $("status"),
-  help: $("help"), helpBtn: $("helpBtn"), closeHelp: $("closeHelp"), toast: $("toast")
+  help: $("help"), helpBtn: $("helpBtn"), closeHelp: $("closeHelp"), preview: $("preview"), fgSwatches: $("fgSwatches"), bgSwatches: $("bgSwatches"), toast: $("toast")
 };
 const setText = (node, s) => { if (node.textContent !== s) node.textContent = s; };
 
@@ -833,6 +876,9 @@ function update() {
     `End DST: ${end ? fmtDay(shifted(end.utc, end.before)) : "-"} | Timechange: ${changeText}`;
   if (title !== lastTitle) { document.title = title; lastTitle = title; }
 
+  setText(el.preview, el.cTime.textContent);
+  syncButtons();
+
   // Offsets in the list labels change at DST: refresh them now and then.
   if (nowMs - lastListRefresh > 3600e3 && document.activeElement !== el.zone) { lastListRefresh = nowMs; fillZoneList(); }
 }
@@ -869,8 +915,59 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden) tick
 // ======================================================================================
 //  Actions
 // ======================================================================================
-function applyColor() { el.clock.style.color = COLORS[state.color]; }
-function cycleColor() { state.color = (state.color + 1) % COLORS.length; applyColor(); save(); }
+function applyColor() {
+  const fg = COLORS[state.color][1], bg = BACKS[state.bg][1], root = document.documentElement.style;
+  el.clock.style.color = el.preview.style.color = fg;
+  el.preview.style.background = bg;
+  root.setProperty("--bg", bg);
+  root.setProperty("--quiet", state.bg === 0 ? "#9a9a9a" : luminance(bg) > .3 ? "#333" : "#d0d0d0");
+  document.body.classList.toggle("tinted", state.bg !== 0);
+  document.querySelector('meta[name="theme-color"]').content = bg;
+  syncButtons();
+}
+function cycleColor() {                               // skips colors that would vanish into the background
+  do state.color = (state.color + 1) % COLORS.length; while (!readable(state.color, state.bg));
+  applyColor(); save();
+}
+function setBack(i) {
+  state.bg = i;
+  if (!readable(state.color, i)) {
+    const name = luminance(BACKS[i][1]) > .3 ? "Black" : "White";
+    state.color = COLORS.findIndex(c => c[0] === name);
+    toast(`Clock changed to ${name.toLowerCase()} so it shows up on ${BACKS[i][0].toLowerCase()}`);
+  }
+  applyColor(); save();
+}
+function setColor(i) {
+  state.color = i; state.hover = false;               // a picked color should stay picked
+  if (!readable(i, state.bg)) {
+    const name = luminance(COLORS[i][1]) > .3 ? "Black" : readable(i, 0) ? "Black" : "White";
+    state.bg = BACKS.findIndex(b => b[0] === name);
+    toast(`Background changed to ${name.toLowerCase()} so the clock shows up`);
+  }
+  applyColor(); save();
+}
+function buildSwatches(box, list, pick) {
+  list.forEach(([name, hex], i) => {
+    const b = document.createElement("button");
+    b.type = "button"; b.title = name; b.setAttribute("aria-label", name); b.style.background = hex;
+    b.addEventListener("click", () => pick(i));
+    box.appendChild(b);
+  });
+}
+
+/** Light up every menu button whose setting is on. */
+function syncButtons() {
+  const on = {
+    details: state.details, cities: state.cities, pin: state.pins.includes(state.zone), date: state.date,
+    zoneTag: state.zoneTag, awake: state.awake && "wakeLock" in navigator, full: !!fullScreenElement(),
+    h12on: !state.h24, h24on: state.h24, local: state.zone === LOCAL_ID, utc: state.zone === UTC_ID, hover: state.hover
+  };
+  const press = (b, v) => { v = String(!!v); if (b.getAttribute("aria-pressed") !== v) b.setAttribute("aria-pressed", v); };
+  for (const b of el.help.querySelectorAll("button[data-act]")) if (b.dataset.act in on) press(b, on[b.dataset.act]);
+  [...el.fgSwatches.children].forEach((b, i) => press(b, i === state.color));
+  [...el.bgSwatches.children].forEach((b, i) => press(b, i === state.bg));
+}
 function toggleDetails() { state.details = !state.details; el.details.hidden = !state.details; save(); update(); fitClock(true); }
 function toggleCities() { state.cities = !state.cities; el.cities.hidden = !state.cities; save(); update(); fitClock(true); }
 function toggle24() { state.h24 = !state.h24; save(); update(); }
@@ -892,7 +989,7 @@ async function holdAwake() {
 }
 async function toggleAwake() {
   if (!("wakeLock" in navigator)) { toast("This browser can't keep the screen awake"); return; }
-  state.awake = !state.awake; save();
+  state.awake = !state.awake; save(); syncButtons();
   if (state.awake) {
     await holdAwake();
     toast(wakeLock ? "Screen stays awake while the clock is showing" : "Your device refused for now (low battery?)");
@@ -917,11 +1014,24 @@ function focusSearch() {
   if (!state.details) toggleDetails();
   el.search.focus(); el.search.select();
 }
-function toggleFullScreen() {
-  const d = document;
-  if (d.fullscreenElement || d.webkitFullscreenElement) (d.exitFullscreen || d.webkitExitFullscreen).call(d);
-  else { const r = d.documentElement; const f = r.requestFullscreen || r.webkitRequestFullscreen; if (f) f.call(r); else toast("For full screen on iPhone: Share, then Add to Home Screen"); }
+const fullScreenElement = () => document.fullscreenElement || document.webkitFullscreenElement || null;
+let escLocked = false;                                // true: Esc reaches this page instead of ending full screen
+async function toggleFullScreen() {
+  const d = document, root = d.documentElement;
+  if (fullScreenElement()) { (d.exitFullscreen || d.webkitExitFullscreen).call(d); return; }
+  const request = root.requestFullscreen || root.webkitRequestFullscreen;
+  if (!request) { toast("For full screen on iPhone: Share, then Add to Home Screen"); return; }
+  try { await request.call(root); } catch (e) { toast("The browser refused full screen"); return; }
+  closeHelp();                                        // straight to the clock, nothing left to dismiss
+  try { await navigator.keyboard.lock(["Escape"]); escLocked = !!fullScreenElement(); }
+  catch (e) { escLocked = false; }                    // Safari and Firefox: Esc always ends full screen
+  showCloseLabel();
 }
+function showCloseLabel() { setText(el.closeHelp, fullScreenElement() && !escLocked ? "Close (?)" : "Close (Esc)"); }
+for (const type of ["fullscreenchange", "webkitfullscreenchange"]) document.addEventListener(type, () => {
+  if (!fullScreenElement()) escLocked = false;
+  showCloseLabel(); syncButtons();
+});
 async function copyTime() {
   const text = `${el.cDate.textContent ? el.cDate.textContent + "  " : ""}${el.cTime.textContent}  ${zoneLabel(zoneById.get(state.zone), Date.now())}`;
   try { await navigator.clipboard.writeText(text); }
@@ -941,7 +1051,8 @@ function closeHelp() { el.help.hidden = true; el.helpBtn.blur(); }
 const helpOpen = () => !el.help.hidden;
 
 const actions = {
-  details: toggleDetails, cities: toggleCities, pin: togglePin, color: cycleColor, h24: toggle24, date: toggleDate, zoneTag: toggleZoneTag,
+  details: toggleDetails, cities: toggleCities, pin: togglePin, h12on: () => { if (state.h24) toggle24(); }, h24on: () => { if (!state.h24) toggle24(); },
+  hover: () => { state.hover = !state.hover; save(); syncButtons(); }, date: toggleDate, zoneTag: toggleZoneTag,
   local: () => { el.search.value = ""; fillZoneList(); selectZone(LOCAL_ID); },
   utc: () => { el.search.value = ""; fillZoneList(); selectZone(UTC_ID); },
   search: () => { closeHelp(); focusSearch(); }, full: toggleFullScreen, awake: toggleAwake, copy: copyTime
@@ -972,7 +1083,7 @@ el.clock.addEventListener("pointerup", e => {
 });
 let hoverTimer = 0;
 el.clock.addEventListener("pointerenter", e => {
-  if (e.pointerType !== "mouse") return;               // hover means nothing on touch screens
+  if (e.pointerType !== "mouse" || !state.hover) return;   // hover means nothing on touch screens
   clearTimeout(hoverTimer);
   hoverTimer = setTimeout(cycleColor, 400);           // like Windows' MouseHover: after a short rest
 });
@@ -992,10 +1103,14 @@ document.addEventListener("keydown", e => {
     if (document.activeElement === el.search && el.search.value) { el.search.value = ""; fillZoneList(); return; }
     if (typing) { document.activeElement.blur(); return; }
     if (el.search.value) { el.search.value = ""; fillZoneList(); }
-    return;                                           // the browser leaves full screen by itself
+    if (escLocked && fullScreenElement()) toggleFullScreen();   // otherwise the browser leaves by itself
+    return;
   }
   if (typing) return;                                 // let the search box and list have every other key
-  if (helpOpen()) { if (k === "?") closeHelp(); return; }
+  if (helpOpen()) {
+    if (k === "?") { closeHelp(); return; }
+    if (!/^[a-z]$/i.test(k)) return;                  // letters still work, and the buttons show the result
+  }
   if (e.target.closest && e.target.closest("button, .tile") && (k === " " || k === "Enter")) return;
   if (e.altKey) return;
 
@@ -1011,6 +1126,8 @@ document.addEventListener("keydown", e => {
     case "Home": case "l": case "L": actions.local(); break;
     case "u": case "U": actions.utc(); break;
     case "c": case "C": cycleColor(); break;
+    case "b": case "B": setBack((state.bg + 1) % BACKS.length); break;
+    case "f": case "F": toggleFullScreen(); break;
     case "h": case "H": toggle24(); break;
     case "d": case "D": toggleDate(); break;
     case "a": case "A": toggleAwake(); break;
@@ -1029,6 +1146,8 @@ document.addEventListener("keydown", e => {
 // ======================================================================================
 el.details.hidden = !state.details;
 el.cities.hidden = !state.cities;
+buildSwatches(el.fgSwatches, COLORS, setColor);
+buildSwatches(el.bgSwatches, BACKS, setBack);
 applyColor();
 fillZoneList();
 lastListRefresh = Date.now();
