@@ -34,7 +34,7 @@
   /* ---- The big clock ---- */
   #clock {
     flex: 1 1 0; min-height: 22vh;     /* only the space left by the panels */
-    display: flex; align-items: center; justify-content: center;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
     color: var(--clock);
     font-family: "Microsoft Sans Serif", Arial, Helvetica, sans-serif;
     font-variant-numeric: tabular-nums;
@@ -43,7 +43,15 @@
     overflow: hidden;
     -webkit-tap-highlight-color: transparent;
   }
-  #clock.stack { flex-direction: column; }
+  #cMain { display: flex; align-items: center; justify-content: center; }
+  #clock.stack #cMain { flex-direction: column; }
+  /* Small, quiet "which zone is this?" line under the time (Z turns it on / off) */
+  #cZone {
+    flex: none; max-width: 94%; padding: .35em 0 .2em; text-align: center; white-space: normal;
+    color: #9a9a9a; line-height: 1.25; letter-spacing: .02em;
+    font-family: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
+    font-size: clamp(15px, 1.7vw, 30px);
+  }
   #cDate:not(:empty) { margin-right: .6em; }
   #clock.stack #cDate { margin-right: 0; }
 
@@ -53,6 +61,7 @@
     flex: 0 1 270px; min-width: 0;
     background: var(--tile); border: 1px solid transparent; border-radius: 4px;
     padding: 5px 10px 6px; cursor: pointer; user-select: none; -webkit-user-select: none;
+    -webkit-touch-callout: none; touch-action: manipulation;
   }
   .tile:focus-visible { outline: 2px solid #888; }
   .tile.sel { background: var(--tile-sel); }
@@ -135,6 +144,7 @@
     .tile { flex: 1 1 150px; }
     .tile .time { font-size: 22px; }
     #hint { display: none; }
+    #search, #zone { font-size: 16px; }       /* below 16px, iPhone zooms the page when the box is tapped */
     #help td:first-child { white-space: normal; width: 42%; padding-right: 10px; }
   }
 </style>
@@ -142,7 +152,8 @@
 <body>
 <main id="app">
   <div id="clock" title="Click: show / hide time-zone details · Hover: change colour" role="timer" aria-live="off">
-    <span id="cDate"></span><span id="cTime"></span>
+    <div id="cMain"><span id="cDate"></span><span id="cTime"></span></div>
+    <div id="cZone"></div>
   </div>
 
   <section id="cities" aria-label="Pinned places"></section>
@@ -183,6 +194,7 @@
       <button type="button" data-act="color">Colour</button>
       <button type="button" data-act="h24">12 / 24 h</button>
       <button type="button" data-act="date">Date</button>
+      <button type="button" data-act="zoneTag">Zone under clock</button>
       <button type="button" data-act="local">My zone</button>
       <button type="button" data-act="utc">UTC</button>
       <button type="button" data-act="search">Search</button>
@@ -210,6 +222,7 @@
       <tr><td><kbd>C</kbd></td><td>Change colour</td></tr>
       <tr><td><kbd>H</kbd></td><td>12 / 24-hour clock</td></tr>
       <tr><td><kbd>D</kbd></td><td>Show / hide the date</td></tr>
+      <tr><td><kbd>Z</kbd></td><td>Show / hide the zone name under the time</td></tr>
       <tr><td><kbd>T</kbd></td><td>Keep on top (Windows app only; a web page can't do this)</td></tr>
       <tr><td><kbd>F11</kbd> or <kbd>Alt</kbd>+<kbd>Enter</kbd></td><td>Full screen (Esc to leave)</td></tr>
       <tr><td><kbd>Ctrl</kbd>+<kbd>C</kbd></td><td>Copy the time and zone</td></tr>
@@ -250,7 +263,7 @@ const WINDOWS_ZONES = [
   ["UTC-08","Coordinated Universal Time-08","Etc/GMT+8"],
   ["Pacific Standard Time","Pacific Time (US & Canada)","America/Los_Angeles"],
   ["US Mountain Standard Time","Arizona","America/Phoenix"],
-  ["Mountain Standard Time (Mexico)","La Paz, Mazatlan","America/Chihuahua"],
+  ["Mountain Standard Time (Mexico)","La Paz, Mazatlan","America/Mazatlan"],
   ["Mountain Standard Time","Mountain Time (US & Canada)","America/Denver"],
   ["Yukon Standard Time","Yukon","America/Whitehorse"],
   ["Central America Standard Time","Central America","America/Guatemala"],
@@ -333,7 +346,7 @@ const WINDOWS_ZONES = [
   ["India Standard Time","Chennai, Kolkata, Mumbai, New Delhi","Asia/Calcutta"],
   ["Sri Lanka Standard Time","Sri Jayawardenepura","Asia/Colombo"],
   ["Nepal Standard Time","Kathmandu","Asia/Katmandu"],
-  ["Central Asia Standard Time","Bishkek","Asia/Almaty"],
+  ["Central Asia Standard Time","Bishkek","Asia/Bishkek"],
   ["Bangladesh Standard Time","Dhaka","Asia/Dhaka"],
   ["Omsk Standard Time","Omsk","Asia/Omsk"],
   ["Myanmar Standard Time","Yangon (Rangoon)","Asia/Rangoon"],
@@ -583,7 +596,7 @@ const defaultH24 = (() => {
   try { const hc = new Intl.DateTimeFormat(undefined, { hour: "numeric" }).resolvedOptions().hourCycle; return hc === "h23" || hc === "h24"; }
   catch (e) { return false; }
 })();
-const state = { zone: LOCAL_ID, color: 0, details: false, h24: defaultH24, date: true, cities: true, pins: null, seenHelp: false };
+const state = { zone: LOCAL_ID, color: 0, details: false, h24: defaultH24, date: true, zoneTag: true, cities: true, pins: null, seenHelp: false };
 try { Object.assign(state, JSON.parse(localStorage.getItem(STORE_KEY) || "{}")); } catch (e) { /* defaults */ }
 if (!Array.isArray(state.pins)) state.pins = [LOCAL_ID, UTC_ID];
 state.pins = [...new Set(state.pins.map(canon).filter(id => id && zoneById.has(id)))];
@@ -596,7 +609,7 @@ function save() { try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); 
 // ======================================================================================
 const $ = id => document.getElementById(id);
 const el = {
-  clock: $("clock"), cDate: $("cDate"), cTime: $("cTime"), cities: $("cities"), details: $("details"),
+  clock: $("clock"), cDate: $("cDate"), cTime: $("cTime"), cMain: $("cMain"), cZone: $("cZone"), cities: $("cities"), details: $("details"),
   search: $("search"), zone: $("zone"), fStd: $("fStd"), fDst: $("fDst"), fId: $("fId"), fOff: $("fOff"),
   fBegin: $("fBegin"), fEnd: $("fEnd"), fChange: $("fChange"), status: $("status"),
   help: $("help"), helpBtn: $("helpBtn"), closeHelp: $("closeHelp"), toast: $("toast")
@@ -679,7 +692,7 @@ function buildTiles() {
   }
 }
 el.cities.addEventListener("click", e => {
-  const t = e.target.closest(".tile"); if (t) { el.search.value = ""; fillZoneList(); selectZone(t.dataset.id); }
+  const t = e.target.closest(".tile"); if (t && Date.now() - lastUnpin > 800) { el.search.value = ""; fillZoneList(); selectZone(t.dataset.id); }
 });
 el.cities.addEventListener("keydown", e => {
   const t = e.target.closest(".tile");
@@ -688,9 +701,24 @@ el.cities.addEventListener("keydown", e => {
 });
 el.cities.addEventListener("contextmenu", e => {
   const t = e.target.closest(".tile"); if (!t) return;
-  e.preventDefault(); unpin(t.dataset.id);
+  e.preventDefault(); clearTimeout(pressTimer);
+  if (Date.now() - lastUnpin > 800) unpin(t.dataset.id);   // not twice for one long-press
 });
+// iPhone / iPad browsers never send "contextmenu" for a long-press, so time it here.
+let pressTimer = 0, pressX = 0, pressY = 0, lastUnpin = 0;
+el.cities.addEventListener("pointerdown", e => {
+  clearTimeout(pressTimer);
+  const t = e.target.closest(".tile");
+  if (!t || e.pointerType === "mouse") return;
+  pressX = e.clientX; pressY = e.clientY;
+  pressTimer = setTimeout(() => unpin(t.dataset.id), 600);
+});
+el.cities.addEventListener("pointermove", e => {
+  if (Math.hypot(e.clientX - pressX, e.clientY - pressY) > 10) clearTimeout(pressTimer);
+});
+for (const type of ["pointerup", "pointercancel", "pointerleave"]) el.cities.addEventListener(type, () => clearTimeout(pressTimer));
 function unpin(id) {
+  lastUnpin = Date.now();
   state.pins = state.pins.filter(p => p !== id);
   save(); buildTiles(); update();
   toast(`Unpinned ${zoneById.get(id).place}`);
@@ -748,6 +776,8 @@ function update() {
   // Big clock
   setText(el.cDate, state.date ? fmtDate(d) : "");
   setText(el.cTime, fmtTime(d, state.h24, true));
+  el.cZone.hidden = !state.zoneTag;
+  setText(el.cZone, state.zoneTag ? `${z.place}  ·  UTC${fmtOffset(off)}` : "");
   fitClock(false);
 
   // Pinned places
@@ -798,7 +828,7 @@ function update() {
 const measureCtx = document.createElement("canvas").getContext("2d");
 let fitKey = "";
 function fitClock(force) {
-  const W = el.clock.clientWidth, H = el.clock.clientHeight;
+  const W = el.clock.clientWidth, H = el.clock.clientHeight - el.cZone.offsetHeight;
   if (W < 20 || H < 20) return;
   const eights = s => s.replace(/\d/g, "8");          // digits share one width, so the size stays steady
   const dt = eights(el.cDate.textContent), tt = eights(el.cTime.textContent);
@@ -814,7 +844,7 @@ function fitClock(force) {
   if (dt) two = Math.min(W * 0.96 / Math.max(w(dt), w(tt)) * P, H * 0.92 / (2 * LH));
   const stack = two > one * 1.15;                    // tall, narrow screens: date above time
   el.clock.classList.toggle("stack", stack);
-  el.clock.style.fontSize = Math.max(10, Math.floor(stack ? two : one)) + "px";
+  el.cMain.style.fontSize = Math.max(10, Math.floor(stack ? two : one)) + "px";
 }
 new ResizeObserver(() => fitClock(true)).observe(el.clock);
 
@@ -832,6 +862,7 @@ function toggleDetails() { state.details = !state.details; el.details.hidden = !
 function toggleCities() { state.cities = !state.cities; el.cities.hidden = !state.cities; save(); update(); fitClock(true); }
 function toggle24() { state.h24 = !state.h24; save(); update(); }
 function toggleDate() { state.date = !state.date; save(); update(); }
+function toggleZoneTag() { state.zoneTag = !state.zoneTag; save(); update(); }
 function focusSearch() {
   if (!state.details) toggleDetails();
   el.search.focus(); el.search.select();
@@ -860,7 +891,7 @@ function closeHelp() { el.help.hidden = true; el.helpBtn.blur(); }
 const helpOpen = () => !el.help.hidden;
 
 const actions = {
-  details: toggleDetails, cities: toggleCities, pin: togglePin, color: cycleColor, h24: toggle24, date: toggleDate,
+  details: toggleDetails, cities: toggleCities, pin: togglePin, color: cycleColor, h24: toggle24, date: toggleDate, zoneTag: toggleZoneTag,
   local: () => { el.search.value = ""; fillZoneList(); selectZone(LOCAL_ID); },
   utc: () => { el.search.value = ""; fillZoneList(); selectZone(UTC_ID); },
   search: () => { closeHelp(); focusSearch(); }, full: toggleFullScreen, copy: copyTime
@@ -918,6 +949,7 @@ document.addEventListener("keydown", e => {
     case "c": case "C": cycleColor(); break;
     case "h": case "H": toggle24(); break;
     case "d": case "D": toggleDate(); break;
+    case "z": case "Z": toggleZoneTag(); break;
     case "p": case "P": togglePin(); break;
     case "w": case "W": toggleCities(); break;
     case "t": case "T": toast("Keep-on-top is only possible in the Windows app"); break;
